@@ -2,12 +2,11 @@ using Oceananigans: instantiated_location
 using Oceananigans.Architectures: convert_to_device, architecture
 using Oceananigans.BoundaryConditions: fill_halo_regions!
 using Oceananigans.DistributedComputations: DistributedGrid
-using Oceananigans.Grids: AbstractGrid, halo_size, topology, with_halo, peripheral_node,
+using Oceananigans.Grids: AbstractGrid, halo_size, topology, with_halo, peripheral_node, connected_range,
                           LeftConnected, RightConnected, FullyConnected,
                           RightCenterFolded, RightFaceFolded,
                           LeftConnectedRightCenterFolded, LeftConnectedRightFaceFolded,
                           LeftConnectedRightCenterConnected, LeftConnectedRightFaceConnected
-using Oceananigans.Models.HydrostaticFreeSurfaceModels.SplitExplicitFreeSurfaces: split_explicit_kernel_size
 using Oceananigans.Utils: configure_kernel, possibly_load_active_cells_map
 
 const ConnectedTopology = Union{LeftConnected, RightConnected, FullyConnected,
@@ -41,7 +40,7 @@ function SplitExplicitSolver(grid::DistributedGrid; substeps=120)
     Nx, Ny, _ = size(grid)
     Hx, Hy, _ = halo_size(grid)
     TX, TY, _ = topology(grid)
-    kernel_sizes = map(split_explicit_kernel_size, (TX, TY), (Nx, Ny), (Hx, Hy))
+    kernel_sizes = map(connected_range, (TX, TY), (Nx, Ny), (Hx, Hy))
     return SplitExplicitSolver(substeps, KernelParameters(kernel_sizes...))
 end
 
@@ -217,7 +216,7 @@ end
     Gu = u_velocity_tendency(i, j, grid, Δτ, rheology, fields, clock, coriolis,
                              u_immersed_bc, u_top_stress, u_bottom_stress, u_forcing)
 
-    # The external stresses act over the ice-covered fraction; the basal stress carries its own concentration dependence
+    # The external stresses act over the ice-covered fraction; the basal stress carries its own
     τuᵢ = ( implicit_τx_coefficient(i, j, kᴺ, grid, u_bottom_stress, clock, fields) / mᵢ * ℵᵢ
           - implicit_τx_coefficient(i, j, kᴺ, grid, u_top_stress, clock, fields) / mᵢ * ℵᵢ
           + basal_τx_coefficient(i, j, kᴺ, grid, basal_stress, fields) / mᵢ)

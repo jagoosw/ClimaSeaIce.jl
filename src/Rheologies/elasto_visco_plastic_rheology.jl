@@ -7,6 +7,8 @@ using Oceananigans.Grids: AbstractGrid, surface_kernel_parameters
 
 using ClimaSeaIce: default_sea_ice_boundary_conditions
 
+using ClimaSeaIce: default_sea_ice_boundary_conditions
+
 ## The equations are solved in an iterative form following the EVP rheology of
 ## Kimmritz et al. (2017); doi: 10.1016/j.ocemod.2017.05.006
 #

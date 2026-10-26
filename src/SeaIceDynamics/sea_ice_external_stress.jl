@@ -1,6 +1,6 @@
 using Adapt
 using Oceananigans.BoundaryConditions: fill_halo_regions!
-using Oceananigans.Fields: ZeroField, interior
+using Oceananigans.Fields: ZeroField, compute!, interior
 using Oceananigans.Grids: halo_size
 using Oceananigans.ImmersedBoundaries: ImmersedBoundaryGrid
 
@@ -40,8 +40,10 @@ using Oceananigans.ImmersedBoundaries: ImmersedBoundaryGrid
 #####
 ##### Stress materialization
 #####
+
+# Whether `field` already lives on `grid`, so it can be read across `grid`'s halo as-is.
 @inline grids_match(field, grid) = field.grid === grid || (field.grid == grid && halo_size(field.grid) == halo_size(grid))
-@inline grids_match(field, grid::ImmersedBoundaryGrid) = 
+@inline grids_match(field, grid::ImmersedBoundaryGrid) =
     field.grid.underlying_grid == grid.underlying_grid && halo_size(field.grid.underlying_grid) == halo_size(grid.underlying_grid)
 
 # By default a stress is left untouched (e.g. `nothing`, a `Number`, a `ZeroField`).
@@ -61,6 +63,8 @@ function refresh_and_fill_external_field!(dst::Field, src)
     return nothing
 end
 
+refresh_and_fill_external_field!(::ZeroField, ::ZeroField) = nothing
+
 materialize_stress(stress, grid) = extended_external_variable(stress, grid)
 
 function materialize_stress(stress::NamedTuple, grid)
@@ -69,10 +73,12 @@ function materialize_stress(stress::NamedTuple, grid)
     return (; u, v)
 end
 
-# Fill the external stresses' halos once per time step, before substepping (coupler owns interiors).
+# Compute the external stresses and fill their halos once per time step, before substepping.
 update_external_stress!(stress, grid) = nothing
 
 function update_external_stress!(stress::NamedTuple, grid)
+    compute!(stress.u)
+    compute!(stress.v)
     stress.u isa Field && fill_halo_regions!(stress.u)
     stress.v isa Field && fill_halo_regions!(stress.v)
     return nothing
@@ -85,11 +91,24 @@ end
 # `η` is the ocean surface height extended onto `grid`; `η₀` is the source it is refreshed from.
 function materialize_free_surface(η₀, gravitational_acceleration, grid)
     g = convert(eltype(grid), gravitational_acceleration)
-    return (; η = extended_external_variable(η₀, grid), η₀, g)
+    return (; η = extended_surface_height(η₀, grid), η₀, g)
+end
+
+extended_surface_height(η₀, grid) = η₀
+
+extended_surface_height(::ZeroField, grid) = ZeroField(eltype(grid))
+
+function extended_surface_height(η₀::Field, grid)
+    Oceananigans.location(η₀) === (Center, Center, Nothing) && grids_match(η₀, grid) && return η₀
+    η = Field{Center, Center, Nothing}(grid)
+    interior(η) .= interior(η₀)
+    fill_halo_regions!(η)
+    return η
 end
 
 function update_free_surface!(free_surface)
     η, η₀ = free_surface
+    compute!(η₀)
     η === η₀ || refresh_and_fill_external_field!(η, η₀)
     return nothing
 end
@@ -163,6 +182,8 @@ Adapt.adapt_structure(to, τ::SemiImplicitStress) =
                        τ.Cᴰ)
 
 function update_external_stress!(τ::SemiImplicitStress, grid)
+    compute!(τ.uₑ₀)
+    compute!(τ.vₑ₀)
     τ.uₑ === τ.uₑ₀ || refresh_and_fill_external_field!(τ.uₑ, τ.uₑ₀)
     τ.vₑ === τ.vₑ₀ || refresh_and_fill_external_field!(τ.vₑ, τ.vₑ₀)
     return nothing

@@ -39,11 +39,11 @@ end
 
 const ESC = AbstractRotation{<:EnstrophyConserving}
 
-@inline x_f_cross_U_2D(i, j, k, grid, coriolis::ESC, U) =
-    - ℑyᵃᶜᵃ(i, j, k, grid, fᶠᶠᵃ, coriolis) * ℑxyᶠᶜᵃ(i, j, k, grid, masked_Δx_qᶜᶠᶜ, U.v) * Δx⁻¹ᶠᶜᶜ(i, j, k, grid)
+@inline x_f_cross_U_2D(i, j, k, grid, coriolis::ESC, U) = - ℑyᵃᶜᵃ(i, j, k, grid, fᶠᶠᵃ, coriolis) * ℑxyᶠᶜᵃ(i, j, k, grid, masked_Δx_qᶜᶠᶜ, U.v) *
+                                                             Δx⁻¹ᶠᶜᶜ(i, j, k, grid)
 
-@inline y_f_cross_U_2D(i, j, k, grid, coriolis::ESC, U) =
-    + ℑxᶜᵃᵃ(i, j, k, grid, fᶠᶠᵃ, coriolis) * ℑxyᶜᶠᵃ(i, j, k, grid, masked_Δy_qᶠᶜᶜ, U.u) * Δy⁻¹ᶜᶠᶜ(i, j, k, grid)
+@inline y_f_cross_U_2D(i, j, k, grid, coriolis::ESC, U) = + ℑxᶜᵃᵃ(i, j, k, grid, fᶠᶠᵃ, coriolis) * ℑxyᶜᶠᵃ(i, j, k, grid, masked_Δy_qᶠᶜᶜ, U.u) *
+                                                             Δy⁻¹ᶜᶠᶜ(i, j, k, grid)
 
 #####
 ##### Energy-conserving scheme
@@ -54,11 +54,8 @@ const ENC = AbstractRotation{<:EnergyConserving}
 @inline f_ℑx_Δx_vᶠᶠᶜ(i, j, k, grid, coriolis, v) = fᶠᶠᵃ(i, j, k, grid, coriolis) * ℑxᶠᵃᵃ(i, j, k, grid, masked_Δx_qᶜᶠᶜ, v)
 @inline f_ℑy_Δy_uᶠᶠᶜ(i, j, k, grid, coriolis, u) = fᶠᶠᵃ(i, j, k, grid, coriolis) * ℑyᵃᶠᵃ(i, j, k, grid, masked_Δy_qᶠᶜᶜ, u)
 
-@inline x_f_cross_U_2D(i, j, k, grid, coriolis::ENC, U) =
-    - ℑyᵃᶜᵃ(i, j, k, grid, f_ℑx_Δx_vᶠᶠᶜ, coriolis, U.v) * Δx⁻¹ᶠᶜᶜ(i, j, k, grid)
-
-@inline y_f_cross_U_2D(i, j, k, grid, coriolis::ENC, U) =
-    + ℑxᶜᵃᵃ(i, j, k, grid, f_ℑy_Δy_uᶠᶠᶜ, coriolis, U.u) * Δy⁻¹ᶜᶠᶜ(i, j, k, grid)
+@inline x_f_cross_U_2D(i, j, k, grid, coriolis::ENC, U) = - ℑyᵃᶜᵃ(i, j, k, grid, f_ℑx_Δx_vᶠᶠᶜ, coriolis, U.v) * Δx⁻¹ᶠᶜᶜ(i, j, k, grid)
+@inline y_f_cross_U_2D(i, j, k, grid, coriolis::ENC, U) = + ℑxᶜᵃᵃ(i, j, k, grid, f_ℑy_Δy_uᶠᶠᶜ, coriolis, U.u) * Δy⁻¹ᶜᶠᶜ(i, j, k, grid)
 
 #####
 ##### Active-weighted schemes (Jamart and Ozer, 1986)
@@ -103,14 +100,18 @@ end
 
 const TS = AbstractRotation{<:TriadScheme}
 
-@inline x_f_cross_U_2D(i, j, k, grid, coriolis::TS, U) =
-    - Δx⁻¹ᶠᶜᶜ(i, j, k, grid) / 12 * (𝒯⁺⁺(i-1, j, k, grid, coriolis) * masked_Δx_qᶜᶠᶜ(i-1, j+1, k, grid, U.v) +
-                                     𝒯⁻⁺(i,   j, k, grid, coriolis) * masked_Δx_qᶜᶠᶜ(i,   j,   k, grid, U.v) +
-                                     𝒯⁺⁻(i-1, j, k, grid, coriolis) * masked_Δx_qᶜᶠᶜ(i-1, j,   k, grid, U.v) +
-                                     𝒯⁻⁻(i,   j, k, grid, coriolis) * masked_Δx_qᶜᶠᶜ(i,   j+1, k, grid, U.v))
+@inline function x_f_cross_U_2D(i, j, k, grid, coriolis::TS, U)
+    fv = (𝒯⁺⁺(i-1, j, k, grid, coriolis) * masked_Δx_qᶜᶠᶜ(i-1, j+1, k, grid, U.v) +
+          𝒯⁻⁺(i,   j, k, grid, coriolis) * masked_Δx_qᶜᶠᶜ(i,   j,   k, grid, U.v) +
+          𝒯⁺⁻(i-1, j, k, grid, coriolis) * masked_Δx_qᶜᶠᶜ(i-1, j,   k, grid, U.v) +
+          𝒯⁻⁻(i,   j, k, grid, coriolis) * masked_Δx_qᶜᶠᶜ(i,   j+1, k, grid, U.v)) / 12
+    return - fv * Δx⁻¹ᶠᶜᶜ(i, j, k, grid)
+end
 
-@inline y_f_cross_U_2D(i, j, k, grid, coriolis::TS, U) =
-    + Δy⁻¹ᶜᶠᶜ(i, j, k, grid) / 12 * (𝒯⁻⁻(i, j,   k, grid, coriolis) * masked_Δy_qᶠᶜᶜ(i,   j,   k, grid, U.u) +
-                                     𝒯⁺⁺(i, j-1, k, grid, coriolis) * masked_Δy_qᶠᶜᶜ(i+1, j-1, k, grid, U.u) +
-                                     𝒯⁻⁺(i, j-1, k, grid, coriolis) * masked_Δy_qᶠᶜᶜ(i,   j-1, k, grid, U.u) +
-                                     𝒯⁺⁻(i, j,   k, grid, coriolis) * masked_Δy_qᶠᶜᶜ(i+1, j,   k, grid, U.u))
+@inline function y_f_cross_U_2D(i, j, k, grid, coriolis::TS, U)
+    fu = (𝒯⁻⁻(i, j,   k, grid, coriolis) * masked_Δy_qᶠᶜᶜ(i,   j,   k, grid, U.u) +
+          𝒯⁺⁺(i, j-1, k, grid, coriolis) * masked_Δy_qᶠᶜᶜ(i+1, j-1, k, grid, U.u) +
+          𝒯⁻⁺(i, j-1, k, grid, coriolis) * masked_Δy_qᶠᶜᶜ(i,   j-1, k, grid, U.u) +
+          𝒯⁺⁻(i, j,   k, grid, coriolis) * masked_Δy_qᶠᶜᶜ(i+1, j,   k, grid, U.u)) / 12
+    return fu * Δy⁻¹ᶜᶠᶜ(i, j, k, grid)
+end
